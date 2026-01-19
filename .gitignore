@@ -1,0 +1,20 @@
+# Базы данных
+/var/lib/mysql
+*.ibd
+*.frm
+*.log
+
+# Docker
+.dockerenv
+
+# Python
+__pycache__/
+*.pyc
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
