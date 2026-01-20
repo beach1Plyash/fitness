@@ -1,0 +1,26 @@
+version: '3.8'
+
+services:
+  db:
+    image: mysql:8.0
+    container_name: fitness_mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpassword
+      MYSQL_DATABASE: fitness_db
+      MYSQL_USER: fitness_user
+      MYSQL_PASSWORD: fitness_password
+    ports:
+      - "3306:3306"
+    volumes:
+      - ./database/init.sql:/docker-entrypoint-initdb.d/init.sql
+      - mysql_data:/var/lib/mysql
+    networks:
+      - analytics_net
+    restart: unless-stopped
+
+volumes:
+  mysql_data:
+
+networks:
+  analytics_net:
+    driver: bridge

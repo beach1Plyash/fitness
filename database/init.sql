@@ -1,0 +1,11 @@
+CREATE DATABASE IF NOT EXISTS fitness_db;
+USE fitness_db;
+
+CREATE TABLE IF NOT EXISTS fitness_data (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    timestamp DATETIME DEFAULT CURRENT_TIMESTAMP,
+    username VARCHAR(50) NOT NULL,
+    steps INT NOT NULL,
+    heartbeat INT NOT NULL,
+    calories INT NOT NULL DEFAULT 0
+);
