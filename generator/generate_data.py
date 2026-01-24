@@ -2,10 +2,6 @@ import mysql.connector
 import time
 import random
 from datetime import datetime, timedelta
-from collections import defaultdict
-
-# Хранилище для отслеживания уже использованных комбинаций
-used_combinations = defaultdict(set)
 
 def connect_to_database():
     DB_CONFIG = {
@@ -45,69 +41,34 @@ def insert_fitness_data(connection, username, steps, heartbeat, calories, record
         print(f"Unknown error while inserting: {e}")
         return False
 
-def load_existing_combinations(connection):
-    #крч загружаем существующие комбинации
-    try:
-        cursor = connection.cursor()
-        cursor.execute("SELECT username, record_date, record_hour FROM fitness_data")
-        rows = cursor.fetchall()
-        cursor.close()
-        
-        for username, record_date, record_hour in rows:
-            used_combinations[username].add((record_date, record_hour))
-        
-        total_combinations = sum(len(combos) for combos in used_combinations.values())
-        print(f"Loaded {total_combinations} existing combinations from database")
-        return True
-    except Exception as e:
-        print(f"Error loading existing combinations: {e}")
-        return False
-    
-def generate_random_datetime():
-    #Генерируем дату и час
-    current_year = datetime.now().year
-    
-    # Генерируем случайную дату в текущем году
-    random_month = random.randint(1, 12)
-    random_day = random.randint(1, 28)  # Чтобы избежать проблем с февраля
-    record_date = datetime(current_year, random_month, random_day).date()
-    record_hour = random.randint(0, 23)  # Час от 0 до 23
-    
-    return record_date, record_hour
-
-def is_combination_used(username, record_date, record_hour):#проверяем использовалась ли комбинация
-    return (record_date, record_hour) in used_combinations[username]
-
-def mark_combination_as_used(username, record_date, record_hour):#помечаем комбинацию как использованную
-    used_combinations[username].add((record_date, record_hour))
-
-def generate_realistic_fitness_values(record_hour, is_weekend):#генерируем шаги, сердецебииение и калории
+def generate_realistic_fitness_values(current_hour, is_weekend):
+    """Генерация реалистичных значений фитнеса"""
     
     # Определяем тип активности в зависимости от времени суток и дня недели
     if is_weekend:
         # Выходные - минимальная активность
-        if 9 <= record_hour <= 11:  # Утро в выходные
+        if 9 <= current_hour <= 11:  # Утро в выходные
             activity_type = "weekend_morning"
-        elif 12 <= record_hour <= 18:  # День в выходные
+        elif 12 <= current_hour <= 18:  # День в выходные
             activity_type = "weekend_day"
-        elif 19 <= record_hour <= 22:  # Вечер в выходные
+        elif 19 <= current_hour <= 22:  # Вечер в выходные
             activity_type = "weekend_evening"
         else:  # Ночь
             activity_type = "night"
     else:
         # Будни - разная активность в разное время
-        if 6 <= record_hour <= 9:  # Утренний поход на работу
+        if 6 <= current_hour <= 9:  # Утренний поход на работу
             activity_type = "commute_morning"
-        elif 10 <= record_hour <= 17:  # Рабочее время
+        elif 10 <= current_hour <= 17:  # Рабочее время
             activity_type = "work_time"
-        elif 18 <= record_hour <= 20:  # Вечерний поход с работы
+        elif 18 <= current_hour <= 20:  # Вечерний поход с работы
             activity_type = "commute_evening"
         else:  # Ночь
             activity_type = "night"
     
     # Генерация шагов
     if activity_type == "night":
-        steps = 0 
+        steps = 0  # Ночью шагов нет
     elif activity_type == "weekend_day":
         steps = random.randint(50, 300)
     elif activity_type == "weekend_morning" or activity_type == "weekend_evening":
@@ -150,27 +111,8 @@ def generate_realistic_fitness_values(record_hour, is_weekend):#генериру
     
     return steps, heartbeat, calories
 
-def generate_unique_combination():
-    #Генерим уникальные комбинации [пользователь,дата,час]
-    USERS = ['Kirill', 'Gru', 'Eric', 'Daniel', 'Denis']
-    
-    max_attempts = 1000
-    for _ in range(max_attempts):
-        username = random.choice(USERS)
-        record_date, record_hour = generate_random_datetime()
-        
-        # Проверяем, выходной ли это день
-        is_weekend = record_date.weekday() in [5, 6]
-        
-        if not is_combination_used(username, record_date, record_hour):
-            mark_combination_as_used(username, record_date, record_hour)
-            return username, record_date, record_hour, is_weekend
-    
-    print("Сould not genereate unique combination after a lot of attepts")
-    return None, None, None, None
-
 def main():
-    print("Starting generator")
+    print("Starting SEQUENTIAL generator from 2026-01-01")
     print("Press Ctrl + C for exit")
     print("-" * 50)
     
@@ -182,29 +124,40 @@ def main():
         print("No connection to database, ending process")
         return False
     
-    # Загружаем существующие комбинации
-    load_existing_combinations(connection)
+    USERS = ['Kirill', 'Gru', 'Eric', 'Daniel', 'Denis']
+    START_DATE = datetime(2026, 1, 1)  # Начальная дата
+    END_DATE = datetime(2026, 12, 31)   # Конечная дата
     
     try:
-        print("Generation started")
+        print("Generation started - SEQUENTIAL DATA GENERATION!")
         print("-" * 50)
         
-        #Бесконечный цикл генерации данных
-        while True:
-            username, record_date, record_hour, is_weekend = generate_unique_combination()# Функция генерирует уникальную комбинацию [дата, час]
-
-            if username is None: # Происходит если не удалось создать уникальную комбинацию
-                print("Could not generate unique combination, waiting...")
-                time.sleep(5)
-                continue
+        current_date = START_DATE
+        user_index = 0
+        
+        while current_date <= END_DATE:
+            # Для текущего пользователя генерируем данные для всех 24 часов дня
+            username = USERS[user_index]
             
-            steps, heartbeat, calories = generate_realistic_fitness_values(record_hour, is_weekend)#генерим шаги, сердцебиение и каллории
+            print(f"\nGenerating data for {username} on {current_date.strftime('%Y-%m-%d')}")
             
-            #Вставляем данные в бд
-            if not insert_fitness_data(connection, username, steps, heartbeat, calories, record_date, record_hour):
-                print(f"Failed to insert data for {username}")
+            for hour in range(24):
+                # Определяем тип дня (будни/выходные)
+                is_weekend = current_date.weekday() in [5, 6]
+                
+                steps, heartbeat, calories = generate_realistic_fitness_values(hour, is_weekend)
+                
+                if not insert_fitness_data(connection, username, steps, heartbeat, calories, current_date.date(), hour):
+                    print(f"Failed to insert data for {username} at hour {hour}")
+                
+                # Ждем 1 секунду между вставками
+                time.sleep(1)
             
-            time.sleep(1)
+            # Переходим к следующему пользователю
+            user_index = (user_index + 1) % len(USERS)
+            
+            # Переходим к следующей дате
+            current_date += timedelta(days=1)
             
     except KeyboardInterrupt:
         print("\nGeneration stopped by user")
@@ -213,7 +166,7 @@ def main():
         print(f"Error in code: {e}")
         return False
     finally:
-        if connection and connection.is_connected(): #закрываем соединение с бд при завершении работы
+        if connection and connection.is_connected():
             connection.close()
             print("Database connection is closed")
 
