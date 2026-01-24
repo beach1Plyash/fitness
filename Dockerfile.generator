@@ -1,0 +1,23 @@
+FROM python:3.9-slim
+
+# Устанавливаем рабочую директорию внутри контейнера
+# Все последующие команды будут выполняться относительно этой директории
+WORKDIR /app
+
+# Копируем файл зависимостей в контейнер
+# generator/requirements.txt . - копируем requirements.txt в текущую папку (/app)
+COPY generator/requirements.txt .
+
+# Устанавливаем зависимости из requirements.txt
+# RUN - выполняет команду внутри контейнера
+# pip install --no-cache-dir -r requirements.txt - устанавливает зависимости
+# --no-cache-dir экономит место, не сохраняя кэш установки
+RUN pip install --no-cache-dir -r requirements.txt
+
+# Копируем основной скрипт генератора данных
+# COPY generator/generate_data.py . - копируем скрипт в /app
+COPY generator/generate_data.py .
+
+# Команда, которая будет выполнена при запуске контейнера
+# CMD ["python", "generate_data.py"] - запускает Python скрипт генерации данных
+CMD ["python", "generate_data.py"]
