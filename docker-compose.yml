@@ -1,9 +1,8 @@
 version: '3.8'
-
 services:
   db:
     image: mysql:8.0
-    container_name: fitness_mysql
+    container_name: fitness_mysql  # ← Имя контейнера
     environment:
       MYSQL_ROOT_PASSWORD: rootpassword
       MYSQL_DATABASE: fitness_db
@@ -16,7 +15,22 @@ services:
       - mysql_data:/var/lib/mysql
     networks:
       - analytics_net
-    restart: unless-stopped
+
+  generator:
+    build:
+      context: .
+      dockerfile: Dockerfile.generator
+    container_name: fitness_generator
+    depends_on:
+      - db
+    # УДАЛИ environment переменные - они не используются в твоем коде!
+    # environment:
+    #   DB_HOST: db          # ← Эти переменные не нужны
+    #   DB_USER: fitness_user
+    #   DB_PASSWORD: fitness_password
+    #   DB_NAME: fitness_db
+    networks:
+      - analytics_net
 
 volumes:
   mysql_data:
