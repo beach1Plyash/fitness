@@ -1,8 +1,8 @@
 version: '3.8'
 services:
   db:
-    image: mysql:8.0
-    container_name: fitness_mysql  # ← Имя контейнера
+    image: mysql:5.7
+    container_name: fitness_mysql
     environment:
       MYSQL_ROOT_PASSWORD: rootpassword
       MYSQL_DATABASE: fitness_db
@@ -15,6 +15,7 @@ services:
       - mysql_data:/var/lib/mysql
     networks:
       - analytics_net
+    command: --default-authentication-plugin=mysql_native_password
 
   generator:
     build:
@@ -23,17 +24,72 @@ services:
     container_name: fitness_generator
     depends_on:
       - db
-    # УДАЛИ environment переменные - они не используются в твоем коде!
-    # environment:
-    #   DB_HOST: db          # ← Эти переменные не нужны
-    #   DB_USER: fitness_user
-    #   DB_PASSWORD: fitness_password
-    #   DB_NAME: fitness_db
+    environment:
+      DB_HOST: db
+      DB_USER: fitness_user
+      DB_PASSWORD: fitness_password
+      DB_NAME: fitness_db
+    networks:
+      - analytics_net
+
+  redis:
+    image: redis:latest
+    container_name: fitness_redis
+    networks:
+      - analytics_net
+
+  postgres:
+    image: postgres:13-alpine
+    container_name: fitness_postgres
+    environment:
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: redash
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - analytics_net
+
+  redash-server:
+    image: redash/redash:latest
+    container_name: fitness_redash
+    depends_on:
+      - postgres
+      - redis
+      - db
+    ports:
+      - "5000:5000"
+    environment:
+      REDASH_DATABASE_URL: "postgresql://postgres:password@postgres:5432/redash"
+      REDASH_SECRET_KEY: "your-secret-key-change-it"
+      REDASH_COOKIE_SECRET: "your-cookie-secret-change-it"
+      REDASH_REDIS_URL: "redis://redis:6379/0"
+      REDASH_MAIL_DEFAULT_SENDER: "redash@localhost"
+      REDASH_MAIL_SERVER: "smtp.localhost"
+      REDASH_HOST: "http://localhost:5000"
+    networks:
+      - analytics_net
+
+  redash-worker:
+    image: redash/redash:latest
+    container_name: fitness_redash_worker
+    command: worker
+    depends_on:
+      - postgres
+      - redis
+      - db
+    environment:
+      REDASH_DATABASE_URL: "postgresql://postgres:password@postgres:5432/redash"
+      REDASH_REDIS_URL: "redis://redis:6379/0"
+      REDASH_SECRET_KEY: "your-secret-key-change-it"
+      REDASH_COOKIE_SECRET: "your-cookie-secret-change-it"
+      QUEUES: "queries,scheduled_queries,celery"
+      WORKERS_COUNT: 2
     networks:
       - analytics_net
 
 volumes:
   mysql_data:
+  postgres_data:
 
 networks:
   analytics_net:
